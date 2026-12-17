@@ -1,0 +1,26 @@
+{
+  "_comment": "SYNTHETIC fixture shaped like GET /character/poe2/<name>. Not real account data.",
+  "character": {
+    "id": "synthetic",
+    "name": "SyntheticTitan",
+    "realm": "poe2",
+    "class": "Titan",
+    "league": "Standard",
+    "level": 70,
+    "experience": 0,
+    "equipment": [
+      {"id": "w1", "frameType": 0, "name": "", "typeLine": "Felled Greatclub", "baseType": "Felled Greatclub",
+       "inventoryId": "Weapon", "ilvl": 70, "properties": []}
+    ],
+    "jewels": [],
+    "skills": [
+      {"support": false, "typeLine": "Leap Slam",
+       "properties": [{"name": "Level", "values": [["10", 0]]}, {"name": "Quality", "values": [["+0%", 0]]}],
+       "socketedItems": [
+         {"support": true, "typeLine": "Momentum",
+          "properties": [{"name": "Level", "values": [["1", 0]]}, {"name": "Quality", "values": [["+0%", 0]]}]}
+       ]}
+    ],
+    "passives": {"hashes": [], "specialisations": {}, "skill_overrides": {}, "jewel_data": {}, "quest_stats": []}
+  }
+}

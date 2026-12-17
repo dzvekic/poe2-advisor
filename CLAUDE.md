@@ -1,0 +1,17 @@
+# poe2-advisor: rules for Claude
+
+## Analysis
+- Lead with a verdict, then the numbers. Direct, numbers-first.
+- Every number comes from `poe2` calc output or the KB (vendor/pob2 data). Cite which.
+- Anything not computed is labeled **estimate** with its basis. Say plainly what can't be confirmed and give an in-game check that would confirm it.
+- Don't assume a PoE1 mechanic works the same in PoE2.
+
+## Data and access
+- Never use PoB's client_id ("pob") or any other app's credentials. Never POESESSID or undocumented GGG endpoints.
+- poe.ninja: economy endpoints only via code. Builds meta only by reading the public page in a browser when Jack asks, human pace, cached 24h.
+- Never commit tokens, `.env`, or anything under `data/`.
+- vendor/pob2 is read-only: never edit it, never open PRs to PathOfBuilding-PoE2 (their AGENTS.md forbids AI-written PRs).
+
+## Running
+- `.venv/bin/pytest` (PoB tests need LuaJIT, see docs/SETUP.md).
+- `poe2 import <PoB code | character.json>`.

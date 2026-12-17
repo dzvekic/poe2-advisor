@@ -1,0 +1,23 @@
+[project]
+name = "poe2advisor"
+version = "0.1.0"
+description = "Personal Path of Exile 2 build analyst: PoB headless calc + offline knowledge base"
+requires-python = ">=3.11"
+dependencies = ["typer>=0.12", "httpx>=0.27", "keyring>=25"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+poe2 = "poe2advisor.cli:app"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["pob: needs LuaJIT and vendor/pob2 (slow)"]

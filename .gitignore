@@ -1,0 +1,12 @@
+# secrets and personal data: never commit
+.env
+data/
+*.tokens.json
+# python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+dist/
+build/
