@@ -28,8 +28,17 @@ local function summary()
 	local mainSkill
 	local group = build.skillsTab.socketGroupList[build.mainSocketGroup]
 	if group then mainSkill = group.displayLabel end
+	local nodes = {}
+	for id, node in pairs(build.spec.allocNodes) do
+		nodes[tostring(id)] = {
+			name = node.dn,
+			type = node.type,
+			ascendancy = node.ascendancyName,
+		}
+	end
 	return {
 		className = build.spec.curClassName,
+		nodes = nodes,
 		ascendClassName = build.spec.curAscendClassName,
 		level = build.characterLevel,
 		mainSkill = mainSkill,

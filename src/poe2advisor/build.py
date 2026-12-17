@@ -32,6 +32,7 @@ class Build:
     level: int | None
     main_skill: str | None
     stats: dict[str, float] = field(default_factory=dict)
+    nodes: dict[str, dict] = field(default_factory=dict)  # node id -> {name, type, ascendancy}
     verified: bool = True  # False for screenshot-derived builds
     xml: str = field(default="", repr=False)
 
@@ -52,6 +53,18 @@ class Build:
         return path
 
 
+def load(meta_path: Path) -> Build:
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta.pop("code", None)
+    meta["xml"] = meta_path.with_suffix(".xml").read_text(encoding="utf-8")
+    return Build(**meta)
+
+
+def snapshots(name: str, root: Path = BUILDS) -> list[Path]:
+    """Snapshot metadata files for a build, oldest first."""
+    return sorted((root / _safe(name)).glob("*.json"))
+
+
 def _safe(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]", "_", name) or "build"
 
@@ -68,6 +81,7 @@ def _from_summary(pob: Pob, summary: dict, name: str, source: str) -> Build:
         level=summary.get("level"),
         main_skill=summary.get("mainSkill"),
         stats={k: out[k] for k in SUMMARY_STATS if k in out},
+        nodes=summary.get("nodes") or {},
         xml=pob.save_xml(),
     )
 
