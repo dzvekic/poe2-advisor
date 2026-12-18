@@ -47,3 +47,9 @@ Each note says how it was checked. **PoB** = read in PathOfBuilding-PoE2 code/da
 
 ## Spirit
 - **PoB.** Spirit sources include quest rewards set in PoB config: King in the Mists (Act 1, +30), Ignagduk (Act 3, +30), Lythara (Interlude 3, +40) (`Data/QuestRewards.lua`). PoB's default config has none; an over-reserved Spirit warning on a campaign character often means the config is missing them.
+
+## Aftershocks are not in PoB's DPS
+Aftershock chance (Aftershock supports, Earthbreaker, Stampede quality) does not appear anywhere in PoB2's calc modules (`grep -i aftershock vendor/pob2/src/Modules` finds nothing, PoB commit as of 2026-12-18), so `calc`, `whatif` and `best-support` show 0 for them. Their real value is extra slam hits: **estimate** expected extra damage ~= aftershock chance x the slam's hit, area permitting. Source: PoB-verified absence; magnitude unverified. In-game check: watch for the repeat slam and compare clear time with and without the support.
+
+## Resource-consuming supports (Ambrosia)
+Ambrosia consumes Mana Flask charges per use for extra damage. PoB scores it as if the charges are available every use; in practice a fast-attacking skill runs the flask dry. Source: gem text in KB; sustain unverified. Treat `best-support` gains for it as an upper bound.

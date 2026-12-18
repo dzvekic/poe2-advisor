@@ -64,6 +64,8 @@ def _load_dotenv() -> None:
     """Minimal .env reader so POE2_* settings work without exporting them."""
     import os
     from .paths import ROOT
+    if os.environ.get("POE2_NO_DOTENV"):
+        return
     env = ROOT / ".env"
     if not env.exists():
         return
@@ -245,6 +247,30 @@ def whatif_cmd(
     typer.echo(json.dumps(res, indent=2, default=str))
 
 
+@app.command("best-support")
+def best_support_cmd(
+    build: str = typer.Argument(..., help="Snapshot name, .xml/.json snapshot, code file, or PoB code"),
+    skill: str = typer.Argument(..., help="Skill to support, e.g. Stampede"),
+    goal: str = typer.Option("dps", help="dps | boss | clear | aoe"),
+    max_tier: int = typer.Option(5, help="Highest uncut support tier you can use"),
+    lineage: bool = typer.Option(False, help="Include lineage (unique) supports"),
+    top: int = typer.Option(10),
+    all_: bool = typer.Option(False, "--all", help="Also list no-gain and over-capacity candidates"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Rank every support PoB allows on a skill (PoB-computed deltas, attribute capacity checked)."""
+    from . import calc as calcmod
+    from . import supports
+    try:
+        xml, name = calcmod.resolve_build_xml(build)
+        with Pob() as pob:
+            res = supports.best_support(pob, xml, name, skill, goal, max_tier, lineage)
+    except (PobError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(json.dumps(res, indent=2, default=str) if json_out else supports.render(res, top, all_))
+
+
 kb_app = typer.Typer(no_args_is_help=True, help="Offline PoE2 knowledge base (from PoB data).")
 app.add_typer(kb_app, name="kb")
 
@@ -302,6 +328,100 @@ def update_data(
         raise typer.Exit(1)
     typer.echo(f"KB rebuilt: {counts}")
     typer.echo(cl.render())
+
+
+def _league(league: Optional[str]) -> str:
+    import os
+    lg = league or os.environ.get("POE2_LEAGUE")
+    if not lg:
+        typer.echo("error: pass --league or set POE2_LEAGUE in .env", err=True)
+        raise typer.Exit(1)
+    return lg
+
+
+meta_app = typer.Typer(help="Current-league build meta from poe.ninja (browser-read, cached 24 h).",
+                       invoke_without_command=True)
+app.add_typer(meta_app, name="meta")
+
+
+@meta_app.callback()
+def meta_show(
+    ctx: typer.Context,
+    cls: Optional[str] = typer.Option(None, "--class", help="Class (e.g. Warrior)"),
+    ascendancy: Optional[str] = typer.Option(None, help="Ascendancy (e.g. Titan); poe.ninja filters by it as 'class'"),
+    skill: Optional[str] = typer.Option(None, help="Main skill, e.g. Stampede"),
+    league: Optional[str] = typer.Option(None),
+    top: int = typer.Option(10),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Show cached meta; if missing or older than 24 h, print the page to read (exit code 2)."""
+    if ctx.invoked_subcommand:
+        return
+    from . import meta
+    lg, c = _league(league), ascendancy or cls
+    data = meta.load(lg, c, skill)
+    if not data or not data["fresh"]:
+        state = "stale" if data else "missing"
+        typer.echo(f"{state}: read {meta.url_for(lg, c, skill)} in a browser, run tools/poe_ninja_extract.js, "
+                   f"then pipe the JSON to `poe2 meta save{' --ascendancy ' + c if c else ''}"
+                   f"{' --skill ' + skill if skill else ''}`", err=True)
+        if data:
+            typer.echo(meta.render(data, top))
+        raise typer.Exit(2)
+    typer.echo(json.dumps(data, indent=2) if json_out else meta.render(data, top))
+
+
+@meta_app.command("save")
+def meta_save(
+    cls: Optional[str] = typer.Option(None, "--class"),
+    ascendancy: Optional[str] = typer.Option(None),
+    skill: Optional[str] = typer.Option(None),
+    league: Optional[str] = typer.Option(None),
+) -> None:
+    """Store extracted poe.ninja page data (JSON on stdin)."""
+    from . import meta
+    try:
+        raw = json.loads(sys.stdin.read())
+        if isinstance(raw, str):  # the extractor returns a JSON string
+            raw = json.loads(raw)
+        path = meta.save(_league(league), ascendancy or cls, skill, raw)
+    except (ValueError, json.JSONDecodeError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"saved {path}")
+
+
+@app.command()
+def guides(
+    archetype: str = typer.Argument(..., help="e.g. 'Titan Stampede'"),
+    save: bool = typer.Option(False, "--save", help="Store guide summaries (JSON list on stdin)"),
+    patch: Optional[str] = typer.Option(None, help="Current game patch (required with --save)"),
+) -> None:
+    """Current-patch guide notes (web-searched by Claude; entries for other patches are discarded)."""
+    from . import meta
+    if save:
+        if not patch:
+            typer.echo("error: --save needs --patch", err=True)
+            raise typer.Exit(1)
+        try:
+            path = meta.save_guides(archetype, patch, json.loads(sys.stdin.read()))
+        except (ValueError, json.JSONDecodeError) as e:
+            typer.echo(f"error: {e}", err=True)
+            raise typer.Exit(1)
+        typer.echo(f"saved {path}")
+        return
+    data = meta.load_guides(archetype)
+    if not data:
+        typer.echo(f"no guides saved for {archetype!r}; web-search current-patch guides, then "
+                   f"`poe2 guides {archetype!r} --save --patch <patch>`", err=True)
+        raise typer.Exit(2)
+    typer.echo(f"{data['archetype']} (patch {data['patch']}, saved {data['age_days']:.1f} days ago)")
+    for g in data["guides"]:
+        typer.echo(f"- {g['title']} ({g.get('source', '')}, updated {g['updated']}) {g['url']}\n  {g['summary']}")
+        if g.get("setup"):
+            typer.echo(f"  setup: {g['setup']}")
+    if data.get("discarded_stale"):
+        typer.echo("discarded (other patch): " + ", ".join(data["discarded_stale"]))
 
 
 if __name__ == "__main__":

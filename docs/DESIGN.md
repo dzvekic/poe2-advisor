@@ -1,6 +1,6 @@
 # poe2-advisor: design (Phase 0)
 
-Status: draft for review, 2026-12-17. Nothing built yet. PoB2 reference commit: `01b8050` (dev, 2026-12-16).
+Status: 2026-12-18. Phases 0-5 built; GGG OAuth waits on app registration (applications closed). PoB2 reference commit: `01b8050` (dev, 2026-12-16).
 
 ## Phase 0 findings that change the plan
 
@@ -69,3 +69,14 @@ Source of truth: `vendor/pob2/src` (generated from GGG game files; header "Gem d
 - Never commit tokens or character data; `.env.example` only (`POE2_CLIENT_ID=`, `POE2_CONTACT=`).
 - Show GGG's required notice in README and CLI `--version`: "This product isn't affiliated with or endorsed by Grinding Gear Games in any way."
 - PoB2's AGENTS.md forbids AI-written PRs to their repo; we only consume it read-only and never send it PRs.
+
+## As built: phases 4-5 (2026-12-18)
+- `poe2 meta`: cache at `data/meta/<league>/<class>-<skill>.json`, 24 h TTL; filled only by a browser read of the
+  public poe.ninja builds page + `tools/poe_ninja_extract.js`. Exit 2 with the URL when missing or stale.
+- `poe2 guides`: saved summaries per archetype at `data/guides/`, each with patch and updated date; entries whose patch
+  differs from the current patch are discarded and listed.
+- `poe2 best-support`: driver handlers `supports_for` (PoB's `calcLib.canGrantedEffectSupportActiveSkill`) and
+  `rank_supports` (add/swap each candidate in place, recalc, restore). Same-family candidates become swaps. ~1 min for
+  ~300 candidates. Goals: dps/boss (combined DPS), aoe (radius), clear (radius^2 x DPS, a heuristic).
+- Slash commands in `.claude/commands/`: sync, audit, best-support, tree, gear, brainstorm, meta, guides.
+- Known gaps: aftershocks unmodelled in PoB; adding a brand-new skill group via whatif isn't supported yet.

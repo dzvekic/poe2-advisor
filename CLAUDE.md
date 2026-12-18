@@ -18,6 +18,10 @@
 
 ## Running
 - `.venv/bin/pytest` (PoB tests need LuaJIT, see docs/SETUP.md).
-- `poe2 import <PoB code | character.json>`, `poe2 calc <build> --brief`, `poe2 whatif <build> "<changes>"`.
+- `poe2 import <PoB code | character.json>`, `poe2 calc <build> --brief`, `poe2 whatif <build> "<changes>"`,
+  `poe2 best-support <build> <skill>`, `poe2 meta`, `poe2 guides`. Workflows live in `.claude/commands/`.
+- Default build: `POE2_CHARACTER` in `.env`; league: `POE2_LEAGUE`.
 - Before quoting calc numbers, check `config` in the report: PoB defaults to the endgame -60% resist penalty and no quest rewards; say which config the numbers assume.
 - Momentum-style conditional supports show 0 gain unless their PoB condition is enabled; say so rather than calling them useless.
+- PoB doesn't model aftershocks: Aftershock supports and Earthbreaker read 0 in calc. Say so; estimate separately.
+- Meta numbers: always give poe.ninja sample size and date; they show popularity, not strength.

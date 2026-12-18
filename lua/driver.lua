@@ -340,6 +340,88 @@ function handlers.apply(req)
 	return { applied = notes }
 end
 
+-- Supports PoB itself would allow on a skill (calcLib.canGrantedEffectSupportActiveSkill).
+function handlers.supports_for(req)
+	runCallback("OnFrame")
+	local group, gi = findGroup(req.skill)
+	local active
+	for _, a in ipairs(group.displaySkillList or {}) do
+		local ge = a.activeEffect and a.activeEffect.grantedEffect
+		if ge and (ge.name or ""):lower() == tostring(req.skill):lower() then active = a break end
+	end
+	active = active or (group.displaySkillList or {})[1]
+	if not active then error("'" .. tostring(req.skill) .. "' has no active skill to support (disabled?)") end
+	local have = {}
+	for _, gem in ipairs(group.gemList) do
+		if gem.gemData then have[gem.gemData.name] = true end
+	end
+	local out, seen = {}, {}
+	for _, gemData in pairs(data.gems) do
+		local ge = gemData.grantedEffect
+		if ge and ge.support and not seen[gemData.name] and not ge.hidden
+			and calcLib.canGrantedEffectSupportActiveSkill(ge, active) then
+			seen[gemData.name] = true
+			table.insert(out, { name = gemData.name, family = gemData.gemFamily, tier = gemData.Tier,
+				color = COLOR[ge.color] or "None", socketed = have[gemData.name] or false })
+		end
+	end
+	table.sort(out, function(a, b) return a.name < b.name end)
+	return { group = gi, groupLabel = groupName(group),
+		skill = active.activeEffect.grantedEffect.name, supports = out }
+end
+
+-- Score supports on one skill without reloading: each candidate is added (or swapped in),
+-- the skill is calculated as main skill, then the group is restored.
+local function scoreSkill(gi, skillName)
+	local group = build.skillsTab.socketGroupList[gi]
+	local origMain, origActive = build.mainSocketGroup, group.mainActiveSkill
+	build.mainSocketGroup = gi
+	for ai, a in ipairs(group.displaySkillList or {}) do
+		local ge = a.activeEffect and a.activeEffect.grantedEffect
+		if ge and ge.name == skillName then group.mainActiveSkill = ai end
+	end
+	build.calcsTab:BuildOutput()
+	local out = build.calcsTab.mainOutput
+	local entry = pick(out, SKILL_FIELDS)
+	local ms = build.calcsTab.mainEnv and build.calcsTab.mainEnv.player.mainSkill
+	entry.showAverage = (ms and ((ms.skillData and ms.skillData.showAverage)
+		or (ms.skillFlags and ms.skillFlags.showAverage))) and true or false
+	entry.SpiritUnreserved = out.SpiritUnreserved
+	entry.Life = out.Life
+	entry.TotalEHP = out.TotalEHP
+	build.mainSocketGroup, group.mainActiveSkill = origMain, origActive
+	return entry
+end
+
+function handlers.rank_supports(req)
+	runCallback("OnFrame")
+	local group, gi = findGroup(req.skill)
+	local base = scoreSkill(gi, req.skillName)
+	local results = {}
+	for _, cand in ipairs(req.candidates) do
+		local saved = {}
+		for i, g in ipairs(group.gemList) do saved[i] = g end
+		local ok, res = pcall(function()
+			if cand.replace then
+				local _, i = findGem(group, cand.replace)
+				if cand.name then group.gemList[i] = newGem(cand.name, cand.level)
+				else table.remove(group.gemList, i) end
+			else
+				table.insert(group.gemList, newGem(cand.name, cand.level))
+			end
+			reprocess(group)
+			runCallback("OnFrame")
+			return scoreSkill(gi, req.skillName)
+		end)
+		group.gemList = saved
+		reprocess(group)
+		runCallback("OnFrame")
+		table.insert(results, { name = cand.name, replace = cand.replace,
+			ok = ok, stats = ok and res or nil, error = (not ok) and tostring(res):gsub("^[^:]*%.lua:%d+: ", "") or nil })
+	end
+	return { base = base, results = results }
+end
+
 function handlers.save_xml()
 	return { xml = build:SaveDB("code") }
 end
