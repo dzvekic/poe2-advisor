@@ -77,6 +77,269 @@ end
 
 function handlers.calc() return summary() end
 
+-- ---------------------------------------------------------------- full calc
+
+local SKILL_FIELDS = {
+	"AverageHit", "AverageDamage", "Speed", "HitChance", "CritChance", "CritMultiplier",
+	"TotalDPS", "TotalDotDPS", "BleedDPS", "IgniteDPS", "PoisonDPS", "ImpaleDPS",
+	"WithBleedDPS", "WithIgniteDPS", "WithPoisonDPS", "CullingDPS", "CombinedDPS",
+	"ManaCost", "ManaPerSecondCost", "LifeCost", "Cooldown", "AreaOfEffectRadius",
+}
+local DEFENCE_FIELDS = {
+	"Life", "LifeUnreserved", "LifeReserved", "EnergyShield", "Mana", "ManaUnreserved", "ManaReserved",
+	"Spirit", "SpiritReserved", "SpiritUnreserved",
+	"FireResist", "ColdResist", "LightningResist", "ChaosResist",
+	"FireResistOverCap", "ColdResistOverCap", "LightningResistOverCap", "ChaosResistOverCap",
+	"FireResistTotal", "ColdResistTotal", "LightningResistTotal", "ChaosResistTotal",
+	"Armour", "Evasion", "DeflectionRating", "DeflectChance",
+	"BlockChance", "BlockChanceOverCap", "SpellBlockChance",
+	"TotalEHP", "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken",
+	"LightningMaximumHitTaken", "ChaosMaximumHitTaken",
+	"LifeRegenRecovery", "ManaRegenRecovery", "EnergyShieldRegenRecovery",
+	"LifeLeechGainRate", "LifeFlaskRecovery", "StunThreshold", "AilmentThreshold",
+}
+local ATTRIBUTE_FIELDS = { "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt" }
+local COLOR = { [1] = "Str", [2] = "Dex", [3] = "Int" }
+
+local function pick(output, fields)
+	local out = {}
+	for _, k in ipairs(fields) do
+		local v = output[k]
+		if type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then out[k] = v end
+	end
+	return out
+end
+
+local function groupName(group)
+	if group.label and group.label ~= "" then return group.label end
+	return group.displayLabel or "?"
+end
+
+local function supportsOf(gi, group)
+	local list = {}
+	for _, gem in ipairs(group.gemList) do
+		local ge = gem.gemData and gem.gemData.grantedEffect
+		if ge and ge.support then
+			table.insert(list, {
+				group = gi, skill = groupName(group), name = gem.nameSpec, level = gem.level,
+				enabled = gem.enabled ~= false, color = COLOR[ge.color] or "None",
+				family = gem.gemData.gemFamily,
+			})
+		end
+	end
+	return list
+end
+
+function handlers.calc_full()
+	local origGroup = build.mainSocketGroup
+	local skills, supports = {}, {}
+	for gi, group in ipairs(build.skillsTab.socketGroupList) do
+		for _, s in ipairs(supportsOf(gi, group)) do table.insert(supports, s) end
+		if group.enabled ~= false and group.displaySkillList then
+			local origActive = group.mainActiveSkill
+			for ai, active in ipairs(group.displaySkillList) do
+				build.mainSocketGroup = gi
+				group.mainActiveSkill = ai
+				build.calcsTab:BuildOutput()
+				local ge = active.activeEffect and active.activeEffect.grantedEffect
+				local entry = pick(build.calcsTab.mainOutput, SKILL_FIELDS)
+				entry.group = gi
+				entry.groupLabel = groupName(group)
+				entry.skill = ge and ge.name or groupName(group)
+				entry.source = group.source
+				local ms = build.calcsTab.mainEnv and build.calcsTab.mainEnv.player.mainSkill
+				-- PoB stores this as 1/true on skillData; skillFlags may be cleared after the pass
+				entry.showAverage = (ms and ((ms.skillData and ms.skillData.showAverage)
+					or (ms.skillFlags and ms.skillFlags.showAverage))) and true or false
+				entry.weaponSets = { group.set1 == true, group.set2 == true, group.set3 == true }
+				table.insert(skills, entry)
+			end
+			group.mainActiveSkill = origActive
+		end
+	end
+	build.mainSocketGroup = origGroup
+	local main = summary()
+	local out = build.calcsTab.mainOutput
+	return {
+		className = main.className, ascendClassName = main.ascendClassName, level = main.level,
+		mainSkill = main.mainSkill, mainGroup = origGroup,
+		defence = pick(out, DEFENCE_FIELDS),
+		attributes = pick(out, ATTRIBUTE_FIELDS),
+		skills = skills, supports = supports,
+		config = build.configTab.input,
+	}
+end
+
+-- ---------------------------------------------------------------- what-if edits
+
+local function findGroup(name)
+	local want, idx = tostring(name):lower(), nil
+	local base, n = want:match("^(.-)#(%d+)$")
+	if base then want, idx = base, tonumber(n) end
+	local hits = {}
+	for gi, group in ipairs(build.skillsTab.socketGroupList) do
+		local label = groupName(group):lower()
+		local matched = label == want
+		if not matched then
+			for _, gem in ipairs(group.gemList) do
+				local ge = gem.gemData and gem.gemData.grantedEffect
+				if ge and not ge.support and (gem.nameSpec or ""):lower() == want then matched = true break end
+			end
+		end
+		if matched then table.insert(hits, { gi, group }) end
+	end
+	if #hits == 0 then error("no skill named '" .. tostring(name) .. "'") end
+	if #hits > 1 and not idx then error("'" .. name .. "' matches " .. #hits .. " groups; use '" .. name .. "#2' etc") end
+	local h = hits[idx or 1] or error("no match #" .. tostring(idx))
+	return h[2], h[1]
+end
+
+local function findGem(group, name)
+	for i, gem in ipairs(group.gemList) do
+		if (gem.nameSpec or ""):lower() == tostring(name):lower() then return gem, i end
+	end
+	error("no gem '" .. tostring(name) .. "' in " .. groupName(group))
+end
+
+local function newGem(name, level)
+	return { nameSpec = name, level = level or 1, quality = 0, enabled = true,
+		enableGlobal1 = true, enableGlobal2 = true, count = 1 }
+end
+
+local function reprocess(group)
+	build.skillsTab:ProcessSocketGroup(group)
+	for _, gem in ipairs(group.gemList) do
+		if gem.errMsg then error(gem.errMsg) end
+		if gem.nameSpec ~= "" and not gem.gemData and not gem.grantedEffect then
+			error("unknown gem '" .. gem.nameSpec .. "'")
+		end
+	end
+	build.buildFlag = true
+	build.modFlag = true
+end
+
+local function findNode(ref)
+	local id = tonumber(ref)
+	if id then
+		return build.spec.nodes[id] or error("no passive node with id " .. ref)
+	end
+	local want, hits = tostring(ref):lower(), {}
+	for _, node in pairs(build.spec.nodes) do
+		if (node.dn or ""):lower() == want then table.insert(hits, node) end
+	end
+	if #hits == 0 then error("no passive named '" .. tostring(ref) .. "'") end
+	if #hits > 1 then
+		table.sort(hits, function(a, b) return a.id < b.id end)
+		local ids = {}
+		for _, n in ipairs(hits) do table.insert(ids, n.id) end
+		error("'" .. ref .. "' is ambiguous; use a node id: " .. table.concat(ids, ", "))
+	end
+	return hits[1]
+end
+
+local ops = {}
+
+function ops.set_gem_level(c)
+	local group = findGroup(c.skill)
+	local gem = findGem(group, c.gem)
+	gem.level = c.level
+	reprocess(group)
+	return groupName(group) .. ": " .. gem.nameSpec .. " level " .. gem.level
+end
+
+function ops.add_support(c)
+	local group = findGroup(c.skill)
+	table.insert(group.gemList, newGem(c.gem, c.level))
+	reprocess(group)
+	return groupName(group) .. ": + " .. c.gem
+end
+
+function ops.remove_gem(c)
+	local group = findGroup(c.skill)
+	local _, i = findGem(group, c.gem)
+	table.remove(group.gemList, i)
+	reprocess(group)
+	return groupName(group) .. ": - " .. c.gem
+end
+
+function ops.swap_support(c)
+	local group = findGroup(c.skill)
+	local gem, i = findGem(group, c.from)
+	group.gemList[i] = newGem(c.to, c.level or gem.level)
+	reprocess(group)
+	return groupName(group) .. ": " .. c.from .. " -> " .. c.to
+end
+
+function ops.toggle_gem(c)
+	local group = findGroup(c.skill)
+	local gem = findGem(group, c.gem)
+	gem.enabled = c.enabled ~= false
+	reprocess(group)
+	return groupName(group) .. ": " .. gem.nameSpec .. (gem.enabled and " on" or " off")
+end
+
+function ops.alloc_node(c)
+	local node = findNode(c.node)
+	if node.alloc then error((node.dn or c.node) .. " is already allocated") end
+	if not node.path then error((node.dn or c.node) .. " is not reachable from the current tree") end
+	local cost = #node.path
+	build.spec:AllocNode(node)
+	build.spec:AddUndoState()
+	build.buildFlag = true
+	return "allocated " .. (node.dn or "?") .. " (" .. node.id .. "), path of " .. cost .. " points"
+end
+
+function ops.dealloc_node(c)
+	local node = findNode(c.node)
+	if not node.alloc then error((node.dn or c.node) .. " is not allocated") end
+	local removed = #node.depends
+	build.spec:DeallocNode(node)
+	build.spec:AddUndoState()
+	build.buildFlag = true
+	return "deallocated " .. (node.dn or "?") .. " and " .. (removed - 1) .. " dependent nodes"
+end
+
+function ops.set_item(c)
+	local slot = build.itemsTab.slots[c.slot] or error("no item slot '" .. tostring(c.slot) .. "'")
+	local item = new("Item"):Item(c.text)
+	if not item.base then error("could not parse item text") end
+	build.itemsTab:AddItem(item, true)
+	slot:SetSelItemId(item.id)
+	build.itemsTab:PopulateSlots()
+	build.buildFlag = true
+	return c.slot .. " <- " .. (item.name or "?")
+end
+
+function ops.set_config(c)
+	local cfg = build.configTab
+	if cfg.input[c.var] == nil and cfg.placeholder[c.var] == nil then
+		-- accept any var PoB knows from its option list
+		local known = false
+		for _, opt in ipairs(require("Modules.ConfigOptions")) do if opt.var == c.var then known = true break end end
+		if not known then error("unknown config option '" .. tostring(c.var) .. "'") end
+	end
+	cfg.input[c.var] = c.value
+	cfg:BuildModList()
+	build.buildFlag = true
+	return "config " .. c.var .. " = " .. tostring(c.value)
+end
+
+function ops.main_skill(c)
+	local _, gi = findGroup(c.skill)
+	build.mainSocketGroup = gi
+	return "main skill -> " .. groupName(build.skillsTab.socketGroupList[gi])
+end
+
+function handlers.apply(req)
+	local notes = {}
+	for _, change in ipairs(req.changes or {}) do
+		local op = ops[change.op] or error("unknown change op '" .. tostring(change.op) .. "'")
+		table.insert(notes, op(change))
+	end
+	runCallback("OnFrame")
+	return { applied = notes }
+end
+
 function handlers.save_xml()
 	return { xml = build:SaveDB("code") }
 end
@@ -91,11 +354,14 @@ for line in io.stdin:lines() do
 			if not handler then
 				reply({ id = req.id, ok = false, error = "unknown cmd " .. tostring(req.cmd) })
 			else
-				local ok, res = xpcall(function() return handler(req) end, debug.traceback)
+				local ok, res = xpcall(function() return handler(req) end, function(e)
+					-- first line for users, traceback kept for debugging
+					return { msg = tostring(e):gsub("^[^:]*%.lua:%d+: ", ""), trace = debug.traceback() }
+				end)
 				if ok then
 					reply({ id = req.id, ok = true, result = res })
 				else
-					reply({ id = req.id, ok = false, error = tostring(res) })
+					reply({ id = req.id, ok = false, error = res.msg, trace = res.trace })
 				end
 			end
 		end

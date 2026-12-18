@@ -6,7 +6,7 @@ offline knowledge base built from PoB's game data.
 
 > This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
-Status: Phase 1 (character sync) built; OAuth waits on a GGG client_id. See [docs/DESIGN.md](docs/DESIGN.md) and [docs/SETUP.md](docs/SETUP.md).
+Status: Phases 1-2 built (character sync, calc, whatif); OAuth waits on a GGG client_id. See [docs/DESIGN.md](docs/DESIGN.md) and [docs/SETUP.md](docs/SETUP.md).
 
 ## Getting a build in
 GGG is not accepting new OAuth applications right now, so until a client_id exists:
@@ -25,3 +25,25 @@ Snapshots go to `data/builds/<name>/` (gitignored): PoB XML + a JSON summary wit
 | `poe2 characters` | List your PoE2 characters |
 | `poe2 sync [name]` | Fetch from the API, save raw JSON, snapshot, diff |
 | `poe2 diff <name>` | Compare the last two snapshots (or `--old/--new` indexes) |
+| `poe2 calc <build> [--brief]` | PoB-computed DPS per skill (hit + ailment), pools incl. Spirit reserved/free, resists + overcap, armour/evasion/block, EHP and max hits, recovery, support capacity |
+| `poe2 whatif <build> "<changes>"` | Before/after deltas for hypothetical changes |
+
+`<build>` is a snapshot name (latest), a snapshot `.xml`/`.json`, a file holding a PoB code, or a code.
+
+### whatif change spec
+Separate several changes with `;`:
+
+    swap Stampede: Momentum -> Magnified Area I
+    add Stampede: Brutality [level]      remove Stampede: Momentum
+    off Stampede: Momentum               level Stampede: Stampede 13
+    alloc Heavy Buffer                   dealloc 12345   (node name or id)
+    item Weapon 1 = @mace.txt            (PoB item text in a file)
+    main Boneshatter
+    config resistancePenalty = -20       config questAct 1FreythornKing In The Mists = true
+
+Or pass a JSON list of ops (`[{"op": "alloc_node", "node": 12345}]`).
+
+### What the numbers do and don't include
+- All numbers are PoB's, except **support capacity** (1 support per 5 of its attribute), which PoB doesn't model; `calc` applies it and labels the source.
+- For skills PoB shows as "average per use" (slams, Perfect Strike, Raise Shield...), `combined_dps` is converted to per second and `damage_per_use` holds PoB's per-use figure.
+- PoB config defaults matter: endgame resistance penalty (-60%) and no quest rewards (e.g. +30 Spirit). `calc` warns when these look wrong for your level.

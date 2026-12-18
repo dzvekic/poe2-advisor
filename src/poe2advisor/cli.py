@@ -152,5 +152,70 @@ def diff_cmd(
     typer.echo(diffmod.diff(buildmod.load(snaps[old]), buildmod.load(snaps[new])).render())
 
 
+def _brief(report: dict) -> str:
+    from .calc import _flat  # noqa: F401
+    lines = []
+    c = report["character"]
+    lines.append(f"{c['ascendancy'] or c['class']} lvl {c['level']}")
+    m = report["main_skill"]
+    if m:
+        lines.append(f"Main: {m['skill']}  {m['combined_dps']:,.0f} DPS (hit {m['hit_dps']:,.0f}, ailment {m['ailment_dps']:,.0f})")
+    lines.append("Skills by DPS:")
+    for s in report["skills"][:8]:
+        lines.append(f"  {s['skill']:<32} {s['combined_dps']:>10,.0f}  ({s['uses_per_sec']:.2f}/s)")
+    p = report["pools"]
+    lines.append(f"Life {p['life']['max']:.0f}  ES {p['energy_shield']:.0f}  Mana {p['mana']['free']:.0f}/{p['mana']['max']:.0f}  "
+                 f"Spirit {p['spirit']['free']:.0f}/{p['spirit']['max']:.0f} free")
+    r = report["resistances"]
+    lines.append("Res " + "  ".join(f"{el[:4]} {v['value']:.0f}%" + (f" (+{v['overcap']:.0f})" if v['overcap'] else "")
+                                    for el, v in r.items()))
+    d = report["defences"]
+    lines.append(f"Armour {d['Armour'] or 0:.0f}  Evasion {d['Evasion'] or 0:.0f}  Block {d['BlockChance'] or 0:.0f}%  "
+                 f"EHP {report['ehp']['total']:.0f}")
+    sc = report["support_capacity"]
+    lines.append("Support capacity (used/max): " + "  ".join(f"{a} {sc[a]['used']}/{sc[a]['max']}" for a in ("Str", "Dex", "Int")))
+    for w in report["warnings"]:
+        lines.append(f"! {w}")
+    return "\n".join(lines)
+
+
+@app.command("calc")
+def calc_cmd(
+    build: str = typer.Argument(..., help="Snapshot name, .xml/.json snapshot, code file, or PoB code"),
+    brief: bool = typer.Option(False, "--brief", help="Human summary instead of JSON"),
+) -> None:
+    """Compute DPS, pools, resists, defences, EHP and support capacity with PoB's engine."""
+    from . import calc as calcmod
+    try:
+        xml, name = calcmod.resolve_build_xml(build)
+        with Pob() as pob:
+            report = calcmod.calc(pob, xml, name)
+    except (PobError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(_brief(report) if brief else json.dumps(report, indent=2, default=str))
+
+
+@app.command("whatif")
+def whatif_cmd(
+    build: str = typer.Argument(..., help="Snapshot name, .xml/.json snapshot, code file, or PoB code"),
+    changes: str = typer.Argument(..., help="e.g. 'swap Stampede: Momentum -> Magnified Area I; alloc Heavy Buffer'"),
+    all_: bool = typer.Option(False, "--all", help="Include unchanged-skill noise and the full after report"),
+) -> None:
+    """Apply hypothetical changes and show before/after deltas (PoB-computed)."""
+    from . import calc as calcmod
+    try:
+        xml, name = calcmod.resolve_build_xml(build)
+        spec = calcmod.parse_changes(changes)
+        with Pob() as pob:
+            res = calcmod.whatif(pob, xml, spec, name)
+    except (PobError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1)
+    if not all_:
+        res.pop("after")
+    typer.echo(json.dumps(res, indent=2, default=str))
+
+
 if __name__ == "__main__":
     app()

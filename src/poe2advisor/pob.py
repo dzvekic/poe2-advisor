@@ -64,7 +64,9 @@ class Pob:
                 if resp.get("id") not in (req_id, None):
                     continue
                 if not resp.get("ok"):
-                    raise PobError(resp.get("error", "unknown PoB error"))
+                    err = PobError(resp.get("error", "unknown PoB error"))
+                    err.trace = resp.get("trace")
+                    raise err
                 return resp["result"]
             self.log.append(line.rstrip("\n"))
         raise PobError("PoB exited unexpectedly:\n" + "\n".join(self.log[-20:]))

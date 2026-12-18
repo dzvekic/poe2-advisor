@@ -37,7 +37,9 @@ Status: draft for review, 2026-12-17. Nothing built yet. PoB2 reference commit: 
 - LuaJIT native first (`luajit` + PoB's `runtime/lua` libs); PoB's `Dockerfile` (alpine, LuaJIT pinned commit) as fallback. Note it is built for the busted test suite, so we'd add our own small image.
 - One long-lived Lua process speaking JSON lines over stdin/stdout (startup loads ~85 MB of data, so we don't spawn per query).
 - `calc`: read `build.calcsTab.mainOutput` (and per-skill outputs by switching main socket group). `whatif`: mutate via PoB's own objects (socket group gem list, `spec:AllocNode/DeallocNode`, item slot swap), recalc, return deltas.
-- Config defaults (enemy level, charges, conditions) live in a checked-in `config/defaults.toml` so numbers are reproducible; every output states the config used.
+- Config: we use the build's own PoB config and report the parts that move numbers most (resistance penalty, quest rewards, enemy type); `whatif "config <var> = <value>"` changes them.
+- Implemented (Phase 2): `lua/driver.lua` `calc_full` iterates every socket group and active skill; `apply` runs edit ops (gem swap/add/remove/level/toggle, node alloc/dealloc, item swap, main skill, config). PoB's "average per use" skills are converted to per-second DPS.
+- Support capacity (1 support per 5 of its attribute) is NOT in PoB (`calcLib.getGemStatRequirement` returns 0 for supports); computed in `calc.py` from gem colour, source: mobalytics attributes guide (2026-09-22). Verify in game.
 
 ## Layer 3: Knowledge base
 

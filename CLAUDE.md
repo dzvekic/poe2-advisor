@@ -14,4 +14,6 @@
 
 ## Running
 - `.venv/bin/pytest` (PoB tests need LuaJIT, see docs/SETUP.md).
-- `poe2 import <PoB code | character.json>`.
+- `poe2 import <PoB code | character.json>`, `poe2 calc <build> --brief`, `poe2 whatif <build> "<changes>"`.
+- Before quoting calc numbers, check `config` in the report: PoB defaults to the endgame -60% resist penalty and no quest rewards; say which config the numbers assume.
+- Momentum-style conditional supports show 0 gain unless their PoB condition is enabled; say so rather than calling them useless.
