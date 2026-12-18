@@ -8,7 +8,7 @@ from typing import Optional
 
 import typer
 
-from . import __version__, auth, build as buildmod
+from . import __version__, auth, build as buildmod, pobcode
 from . import diff as diffmod
 from .api import ApiError, PoeApi
 from .pob import Pob, PobError
@@ -194,6 +194,34 @@ def calc_cmd(
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(1)
     typer.echo(_brief(report) if brief else json.dumps(report, indent=2, default=str))
+
+
+@app.command("apply")
+def apply_cmd(
+    build: str = typer.Argument(..., help="Snapshot name, .xml/.json snapshot, code file, or PoB code"),
+    changes: str = typer.Argument(..., help="Same change spec as whatif"),
+    name: Optional[str] = typer.Option(None, help="Snapshot name to save under (default: the build's name)"),
+) -> None:
+    """Apply changes for real and save the result as a new snapshot (e.g. fix PoB config)."""
+    from . import calc as calcmod
+    try:
+        xml, ref_name = calcmod.resolve_build_xml(build)
+        spec = calcmod.parse_changes(changes)
+        with Pob() as pob:
+            pob.load_xml(xml, ref_name)
+            applied = pob.request("apply", changes=spec)["applied"]
+            new_xml = pob.save_xml()
+            b = buildmod.from_pob_code(pob, pobcode.encode(new_xml), name or ref_name)
+            b.source = "edited"
+    except (PobError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1)
+    prev = buildmod.snapshots(b.name)
+    path = b.save()
+    typer.echo("\n".join(applied))
+    _print_build(b, path)
+    if prev:
+        typer.echo(diffmod.diff(buildmod.load(prev[-1]), b).render())
 
 
 @app.command("whatif")

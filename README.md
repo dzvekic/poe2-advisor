@@ -27,6 +27,7 @@ Snapshots go to `data/builds/<name>/` (gitignored): PoB XML + a JSON summary wit
 | `poe2 diff <name>` | Compare the last two snapshots (or `--old/--new` indexes) |
 | `poe2 calc <build> [--brief]` | PoB-computed DPS per skill (hit + ailment), pools incl. Spirit reserved/free, resists + overcap, armour/evasion/block, EHP and max hits, recovery, support capacity |
 | `poe2 whatif <build> "<changes>"` | Before/after deltas for hypothetical changes |
+| `poe2 apply <build> "<changes>"` | Apply changes for real (e.g. fix PoB config) and save a new snapshot |
 
 `<build>` is a snapshot name (latest), a snapshot `.xml`/`.json`, a file holding a PoB code, or a code.
 
