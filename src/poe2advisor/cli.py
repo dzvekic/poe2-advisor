@@ -245,5 +245,64 @@ def whatif_cmd(
     typer.echo(json.dumps(res, indent=2, default=str))
 
 
+kb_app = typer.Typer(no_args_is_help=True, help="Offline PoE2 knowledge base (from PoB data).")
+app.add_typer(kb_app, name="kb")
+
+
+@kb_app.command("search")
+def kb_search(
+    query: str = typer.Argument(...),
+    kind: Optional[str] = typer.Option(None, help="gem, passive, unique or base"),
+    limit: int = typer.Option(20),
+) -> None:
+    """Search gems, notables/keystones, uniques and bases by name and text."""
+    from . import kb
+    kinds = (kind,) if kind else ("gem", "passive", "unique", "base")
+    try:
+        hits = kb.search(query, kinds, limit)
+    except FileNotFoundError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1)
+    if not hits:
+        typer.echo("No matches.")
+    for h in hits:
+        typer.echo(f"{h.kind:<8} {h.name:<36} {h.snippet[:90]}" + (f"  ({h.card})" if h.card else ""))
+
+
+@kb_app.command("gem")
+def kb_gem(name: str = typer.Argument(...), json_out: bool = typer.Option(False, "--json")) -> None:
+    """Show everything about one gem (card, or raw JSON with --json)."""
+    from . import kb
+    try:
+        g = kb.find_gem(name)
+    except (KeyError, FileNotFoundError) as e:
+        typer.echo(f"error: {e.args[0] if e.args else e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(json.dumps(g, indent=2) if json_out else kb.gem_card(g))
+
+
+@app.command("update-data")
+def update_data(
+    pull: bool = typer.Option(True, help="git pull the PoB submodule first"),
+) -> None:
+    """Update vendor/pob2, rebuild the KB and print what changed."""
+    import subprocess
+    from . import kb
+    from .paths import POB_DIR
+    if pull:
+        r = subprocess.run(["git", "-C", str(POB_DIR), "pull", "--ff-only", "origin", "dev"],
+                           capture_output=True, text=True)
+        typer.echo((r.stdout or r.stderr).strip().splitlines()[-1] if (r.stdout or r.stderr) else "pulled")
+        if r.returncode:
+            typer.echo("warning: submodule pull failed; rebuilding from the current checkout", err=True)
+    try:
+        cl, counts = kb.build()
+    except Exception as e:  # noqa: BLE001
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"KB rebuilt: {counts}")
+    typer.echo(cl.render())
+
+
 if __name__ == "__main__":
     app()

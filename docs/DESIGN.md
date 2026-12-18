@@ -50,7 +50,8 @@ Source of truth: `vendor/pob2/src` (generated from GGG game files; header "Gem d
 - `TreeData/1_0/tree.lua` (latest of 0_1..1_0): nodes, notables, keystones, ascendancies, coordinates, connections.
 - Parse with LuaJIT itself (dump tables to JSON) rather than `lupa`, so the KB loader runs in the same runtime that the data was written for.
 - Mechanics notes (kb/mechanics.md) cite either PoB code/data paths or official patch notes. One example already checked: supports carry `gemFamily` and `excludeSkillTypes = {UsedByProxy, Triggered, Persistent}` (Momentum), which backs "triggered skills don't get 'use yourself' supports". The "support needs +5 attribute" rule is to be verified in Phase 3; PoB data stores supports' attribute as `reqDex = 100` style weightings, not a flat 5.
-- `update-data`: `git submodule update --remote vendor/pob2`, rebuild, diff old vs new KB JSON.
+- `update-data`: pull vendor/pob2 (`dev`), rebuild, diff old vs new KB JSON; changelog saved to kb/changelog/.
+- Implemented (Phase 3): `lua/export_kb.lua` dumps PoB's *loaded* data (so values match the calc engine), including per-level stats with PoB's own interpolation (`calcLib.buildSkillInstanceStats`) and stat text via `data.describeStats`. Generated files are gitignored (~30 MB).
 
 ## Layer 4: Meta and guides
 

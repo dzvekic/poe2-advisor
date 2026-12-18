@@ -6,7 +6,7 @@ offline knowledge base built from PoB's game data.
 
 > This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
-Status: Phases 1-2 built (character sync, calc, whatif); OAuth waits on a GGG client_id. See [docs/DESIGN.md](docs/DESIGN.md) and [docs/SETUP.md](docs/SETUP.md).
+Status: Phases 1-3 built (character sync, calc, whatif); OAuth waits on a GGG client_id. See [docs/DESIGN.md](docs/DESIGN.md) and [docs/SETUP.md](docs/SETUP.md).
 
 ## Getting a build in
 GGG is not accepting new OAuth applications right now, so until a client_id exists:
@@ -27,6 +27,9 @@ Snapshots go to `data/builds/<name>/` (gitignored): PoB XML + a JSON summary wit
 | `poe2 diff <name>` | Compare the last two snapshots (or `--old/--new` indexes) |
 | `poe2 calc <build> [--brief]` | PoB-computed DPS per skill (hit + ailment), pools incl. Spirit reserved/free, resists + overcap, armour/evasion/block, EHP and max hits, recovery, support capacity |
 | `poe2 whatif <build> "<changes>"` | Before/after deltas for hypothetical changes |
+| `poe2 update-data` | Pull vendor/pob2, rebuild the KB, print changed gems/notables/uniques |
+| `poe2 kb search <query> [--kind gem\|passive\|unique\|base]` | Search the offline KB |
+| `poe2 kb gem <name> [--json]` | Full gem card: tags, family, what it supports, per-level costs/Spirit and stat text |
 | `poe2 apply <build> "<changes>"` | Apply changes for real (e.g. fix PoB config) and save a new snapshot |
 
 `<build>` is a snapshot name (latest), a snapshot `.xml`/`.json`, a file holding a PoB code, or a code.
@@ -48,3 +51,6 @@ Or pass a JSON list of ops (`[{"op": "alloc_node", "node": 12345}]`).
 - All numbers are PoB's, except **support capacity** (1 support per 5 of its attribute), which PoB doesn't model; `calc` applies it and labels the source.
 - For skills PoB shows as "average per use" (slams, Perfect Strike, Raise Shield...), `combined_dps` is converted to per second and `damage_per_use` holds PoB's per-use figure.
 - PoB config defaults matter: endgame resistance penalty (-60%) and no quest rewards (e.g. +30 Spirit). `calc` warns when these look wrong for your level.
+
+## Knowledge base
+`poe2 update-data` exports PoB's loaded game data to `kb/data/*.json` (gems with per-level numbers, uniques, bases, mods, passive tree) and renders greppable cards to `kb/cards/{gems,passives,uniques}/`. These are generated and gitignored; run it after cloning and after each patch. `kb/mechanics.md` (committed) holds verified, cited notes on mechanics that trip builds up.

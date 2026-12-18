@@ -10,3 +10,6 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+kb/data/
+kb/cards/
+kb/changelog/
