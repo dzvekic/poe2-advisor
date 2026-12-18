@@ -161,10 +161,14 @@ def _brief(report: dict) -> str:
     lines.append(f"{c['ascendancy'] or c['class']} lvl {c['level']}")
     m = report["main_skill"]
     if m:
-        lines.append(f"Main: {m['skill']}  {m['combined_dps']:,.0f} DPS (hit {m['hit_dps']:,.0f}, ailment {m['ailment_dps']:,.0f})")
+        lines.append(f"Main: {m['skill']}  " + (f"{m['damage_per_use'] or 0:,.0f} per use (movement-speed skill)" if m.get('speed_from_movement')
+                     else f"{m['combined_dps']:,.0f} DPS (hit {m['hit_dps']:,.0f}, ailment {m['ailment_dps']:,.0f})"))
     lines.append("Skills by DPS:")
     for s in report["skills"][:8]:
-        lines.append(f"  {s['skill']:<32} {s['combined_dps']:>10,.0f}  ({s['uses_per_sec']:.2f}/s)")
+        if s.get("speed_from_movement"):
+            lines.append(f"  {s['skill']:<32} {s['damage_per_use'] or 0:>10,.0f}  per use (speed set by movement speed, no DPS)")
+        else:
+            lines.append(f"  {s['skill']:<32} {s['combined_dps']:>10,.0f}  ({s['uses_per_sec']:.2f}/s)")
     p = report["pools"]
     lines.append(f"Life {p['life']['max']:.0f}  ES {p['energy_shield']:.0f}  Mana {p['mana']['free']:.0f}/{p['mana']['max']:.0f}  "
                  f"Spirit {p['spirit']['free']:.0f}/{p['spirit']['max']:.0f} free")

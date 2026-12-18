@@ -136,3 +136,17 @@ def test_whatif_errors_are_readable(pob, xml):
         calc.whatif(pob, xml, calc.parse_changes("alloc Not A Node"))
     with pytest.raises(PobError, match="^no skill named"):
         calc.whatif(pob, xml, calc.parse_changes("add Missing Skill: Momentum"))
+
+
+def test_movement_speed_skill_reports_per_use_only():
+    # Stampede gem text: "The speed of this Skill is affected by movement speed instead of Attack speed."
+    r = calc.shape(_raw(showAverage=True, CombinedDPS=300.0, AverageDamage=300.0, speedFromMovement=True))
+    s = r["skills"][0]
+    assert s["damage_per_use"] == 300.0
+    assert s["combined_dps"] is None and s["uses_per_sec"] is None
+    assert s["speed_from_movement"] is True
+
+
+def test_no_damage_stat_set_is_skipped():
+    raw = _raw(dealsNoDamage=True, statSetCount=3)
+    assert calc.shape(raw)["skills"] == []

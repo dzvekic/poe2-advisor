@@ -58,4 +58,9 @@ Ambrosia consumes Mana Flask charges per use for extra damage. PoB scores it as 
 - **PoB.** Stampede has three parts: Footsteps (base radius 1.2 m, create Jagged Ground), Slam (3.2 m) and Explosion (Jagged Ground within 3.2 m of the slam and of each exploded patch, so explosions chain along the path). `calc` reports `area_mod`, `aoe_radius` (footsteps) and `aoe_radius_secondary` (slam). Increased area raises all of them.
 - **PoB.** Quality gives `slam_aftershock_chance_%` 1 per 1% (KB `poe2 kb gem Stampede`). Aftershock chance and the aftershock cascade aren't in PoB's damage (see the Aftershocks note above).
 - **Not modelled.** Run speed is "affected by movement speed instead of attack speed" (gem text). PoB's Stampede uses/sec doesn't change with movement speed (tested 2026-12-18: 15% -> 30% MS boots gave no delta). Treat movement speed as clear speed, **estimate** proportional to (1 + MS).
+- **Fixed 2026-12-18.** PoB still times Stampede (and Stomping Ground shockwaves, which fire per footstep) with attack speed, so a per-second number was wrong: attack speed raised it. `calc` now reports these as **damage per use only** (`speed_from_movement: true`, no DPS). Compare Stampede by per-use damage, never by "DPS".
+
+## Multi-part skills: every stat set is reported
+- **PoB.** Many gems have several stat sets (`statSets` in `Data/Skills/*.lua`), and PoB's output covers only the selected one. Before 2026-12-18 `calc` showed set 1 only, which for Stampede is Footsteps (not the Slam) and for Rolling Slam is a container set marked `base_deal_no_damage`. `calc` now lists each set as `Skill [Set]` (e.g. `Stampede [Slam]`, `Rolling Slam [Second Slam]`) and skips sets that deal no damage.
+- Rolling Slam has no movement-speed line in its gem text, so it's an ordinary attack timed by attack speed: per use = First Slam + Second Slam.
 - **Not modelled.** Herald of Ash's overkill explosion area (Magnified Area on Herald reads 0 in `whatif`).

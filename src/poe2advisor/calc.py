@@ -47,7 +47,11 @@ def resolve_build_xml(ref: str) -> tuple[str, str]:
 
 
 def _skill_label(s: dict) -> str:
-    return s["skill"] if s["skill"] == s["groupLabel"] else f"{s['groupLabel']} > {s['skill']}"
+    base = s["skill"] if s["skill"] == s["groupLabel"] else f"{s['groupLabel']} > {s['skill']}"
+    st = s.get("statSet")
+    if st and st != s["skill"]:
+        base = f"{base} [{st}]"
+    return base
 
 
 def shape(raw: dict) -> dict:
@@ -55,6 +59,8 @@ def shape(raw: dict) -> dict:
     d, a = raw["defence"], raw["attributes"]
     skills = []
     for s in raw["skills"]:
+        if s.get("dealsNoDamage") and s.get("statSetCount", 1) > 1:
+            continue  # a stat set the gem data marks base_deal_no_damage (e.g. Rolling Slam's container set)
         hit_dps = s.get("TotalDPS", 0.0)
         combined = s.get("CombinedDPS", 0.0)
         per_use = None
@@ -63,6 +69,13 @@ def shape(raw: dict) -> dict:
             # (CalcOffence: baseDPS = AverageDamage when showAverage); convert to per second.
             per_use = combined
             combined = combined - s.get("AverageDamage", 0.0) + hit_dps
+        speed_from_movement = bool(s.get("speedFromMovement"))
+        if speed_from_movement:
+            # Gem text: "The speed of this Skill is affected by movement speed instead of Attack speed."
+            # PoB still times it with attack speed, so a per-second figure would be wrong: report per use only.
+            per_use = per_use if per_use is not None else s.get("AverageDamage", 0.0)
+            hit_dps = None
+            combined = None
         skills.append({
             "skill": _skill_label(s),
             "group": s["group"],
@@ -71,7 +84,10 @@ def shape(raw: dict) -> dict:
             "combined_dps": combined,
             "damage_per_use": per_use,
             "average_hit": s.get("AverageHit", s.get("AverageDamage", 0.0)),
-            "uses_per_sec": s.get("Speed", 0.0),
+            "uses_per_sec": None if speed_from_movement else s.get("Speed", 0.0),
+            "speed_from_movement": speed_from_movement,
+            "deals_no_damage": bool(s.get("dealsNoDamage")),
+            "stat_set": s.get("statSet"),
             "aoe_radius": s.get("AreaOfEffectRadius"),
             "aoe_radius_secondary": s.get("AreaOfEffectRadiusSecondary"),
             "area_mod": s.get("AreaOfEffectMod"),
@@ -98,7 +114,7 @@ def shape(raw: dict) -> dict:
     report = {
         "character": {"class": raw["className"], "ascendancy": raw["ascendClassName"], "level": raw["level"]},
         "main_skill": main,
-        "skills": sorted(skills, key=lambda s: -s["combined_dps"]),
+        "skills": sorted(skills, key=lambda s: -(s["combined_dps"] if s["combined_dps"] is not None else (s["damage_per_use"] or 0))),
         "pools": {
             "life": {"max": d.get("Life"), "reserved": d.get("LifeReserved", 0), "free": d.get("LifeUnreserved")},
             "energy_shield": d.get("EnergyShield", 0),
@@ -228,8 +244,8 @@ def _flat(report: dict) -> dict[str, float]:
     """Flatten the comparable numbers of a calc report."""
     f: dict[str, float] = {}
     for s in report["skills"]:
-        for k in ("hit_dps", "ailment_dps", "combined_dps", "aoe_radius", "aoe_radius_secondary", "area_mod",
-                  "uses_per_sec"):
+        for k in ("hit_dps", "ailment_dps", "combined_dps", "damage_per_use", "aoe_radius", "aoe_radius_secondary",
+                  "area_mod", "uses_per_sec"):
             if _num(s.get(k)):
                 f[f"skill.{s['skill']}#{s['group']}.{k}"] = s[k]
     for pool, v in report["pools"].items():
@@ -248,7 +264,7 @@ def _flat(report: dict) -> dict[str, float]:
                 f[f"{sect}.{k}"] = x
     for attr in ("Str", "Dex", "Int"):
         f[f"support_capacity.{attr}.free"] = report["support_capacity"][attr]["free"]
-    if report["main_skill"]:
+    if report["main_skill"] and _num(report["main_skill"]["combined_dps"]):
         f["main.combined_dps"] = report["main_skill"]["combined_dps"]
     return f
 

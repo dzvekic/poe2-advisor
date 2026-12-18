@@ -141,19 +141,60 @@ function handlers.calc_full()
 			for ai, active in ipairs(group.displaySkillList) do
 				build.mainSocketGroup = gi
 				group.mainActiveSkill = ai
-				build.calcsTab:BuildOutput()
 				local ge = active.activeEffect and active.activeEffect.grantedEffect
-				local entry = pick(build.calcsTab.mainOutput, SKILL_FIELDS)
-				entry.group = gi
-				entry.groupLabel = groupName(group)
-				entry.skill = ge and ge.name or groupName(group)
-				entry.source = group.source
-				local ms = build.calcsTab.mainEnv and build.calcsTab.mainEnv.player.mainSkill
-				-- PoB stores this as 1/true on skillData; skillFlags may be cleared after the pass
-				entry.showAverage = (ms and ((ms.skillData and ms.skillData.showAverage)
-					or (ms.skillFlags and ms.skillFlags.showAverage))) and true or false
-				entry.weaponSets = { group.set1 == true, group.set2 == true, group.set3 == true }
-				table.insert(skills, entry)
+				local src = active.activeEffect and active.activeEffect.srcInstance
+				local nSets = (ge and ge.statSets and #ge.statSets) or 1
+				if not src or not ge then nSets = 1 end
+				local origSet = src and src.statSet
+				for si = 1, nSets do
+					if src and ge and nSets > 1 then
+						src.statSet = src.statSet or { }
+						src.statSet[ge.id] = si
+					end
+					build.calcsTab:BuildOutput()
+					local entry = pick(build.calcsTab.mainOutput, SKILL_FIELDS)
+					entry.group = gi
+					entry.groupLabel = groupName(group)
+					entry.skill = ge and ge.name or groupName(group)
+					entry.statSet = (nSets > 1 and ge.statSets[si].label) or nil
+					entry.statSetIndex = si
+					entry.statSetCount = nSets
+					entry.source = group.source
+					local ms = build.calcsTab.mainEnv and build.calcsTab.mainEnv.player.mainSkill
+					-- PoB stores this as 1/true on skillData; skillFlags may be cleared after the pass
+					entry.showAverage = (ms and ((ms.skillData and ms.skillData.showAverage)
+						or (ms.skillFlags and ms.skillFlags.showAverage))) and true or false
+					-- Skill-wide: the gem text says the whole skill's speed comes from movement speed
+					entry.speedFromMovement = false
+					for _, set in ipairs((ge and ge.statSets) or {}) do
+						for _, st in ipairs(set.stats or {}) do
+							if st == "display_charge_speed_is_move_speed" then entry.speedFromMovement = true end
+						end
+					end
+					-- Travel-skill supports (e.g. Stomping Ground) fire per footstep of the travel skill
+					if not entry.speedFromMovement and active.activeEffect and active.activeEffect.srcInstance then
+						for _, other in ipairs(group.displaySkillList) do
+							local oge = other.activeEffect and other.activeEffect.grantedEffect
+							if oge and oge ~= ge and oge.skillTypes and oge.skillTypes[SkillType.Travel] and ge and ge.support == nil
+								and ge.fromItem == nil and active.activeEffect.srcInstance ~= other.activeEffect.srcInstance then
+								for _, set in ipairs(oge.statSets or {}) do
+									for _, st in ipairs(set.stats or {}) do
+										if st == "display_charge_speed_is_move_speed" then entry.speedFromMovement = true end
+									end
+								end
+							end
+						end
+					end
+					entry.dealsNoDamage = false
+					for _, st in ipairs((ge and ge.statSets[si] and ge.statSets[si].stats) or {}) do
+						if st == "base_deal_no_damage" then entry.dealsNoDamage = true end
+					end
+					entry.weaponSets = { group.set1 == true, group.set2 == true, group.set3 == true }
+					table.insert(skills, entry)
+				end
+				if src and ge and nSets > 1 then
+					if origSet then src.statSet = origSet; src.statSet[ge.id] = nil else src.statSet = nil end
+				end
 			end
 			group.mainActiveSkill = origActive
 		end
@@ -387,6 +428,13 @@ local function scoreSkill(gi, skillName)
 	local ms = build.calcsTab.mainEnv and build.calcsTab.mainEnv.player.mainSkill
 	entry.showAverage = (ms and ((ms.skillData and ms.skillData.showAverage)
 		or (ms.skillFlags and ms.skillFlags.showAverage))) and true or false
+	entry.speedFromMovement = false
+	local mge = ms and ms.activeEffect and ms.activeEffect.grantedEffect
+	for _, set in ipairs((mge and mge.statSets) or {}) do
+		for _, st in ipairs(set.stats or {}) do
+			if st == "display_charge_speed_is_move_speed" then entry.speedFromMovement = true end
+		end
+	end
 	entry.SpiritUnreserved = out.SpiritUnreserved
 	entry.Life = out.Life
 	entry.TotalEHP = out.TotalEHP

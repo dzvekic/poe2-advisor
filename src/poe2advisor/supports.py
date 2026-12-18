@@ -23,6 +23,9 @@ def metrics(s: dict) -> dict:
     combined = s.get("CombinedDPS", 0.0)
     if s.get("showAverage"):  # same per-use -> per-second conversion as `poe2 calc`
         combined = combined - s.get("AverageDamage", 0.0) + hit
+    if s.get("speedFromMovement"):  # gem text: speed set by movement speed, not attack speed
+        combined = s.get("AverageDamage", 0.0) + s.get("TotalDotDPS", 0.0)
+        hit = s.get("AverageDamage", 0.0)
     return {"dps": combined, "hit_dps": hit, "aoe": s.get("AreaOfEffectRadius") or 0.0,
             "uses_per_sec": s.get("Speed", 0.0), "mana_cost": s.get("ManaCost", 0.0),
             "spirit_free": s.get("SpiritUnreserved"), "life": s.get("Life")}
