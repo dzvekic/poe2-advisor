@@ -73,6 +73,8 @@ def shape(raw: dict) -> dict:
             "average_hit": s.get("AverageHit", s.get("AverageDamage", 0.0)),
             "uses_per_sec": s.get("Speed", 0.0),
             "aoe_radius": s.get("AreaOfEffectRadius"),
+            "aoe_radius_secondary": s.get("AreaOfEffectRadiusSecondary"),
+            "area_mod": s.get("AreaOfEffectMod"),
             "hit_chance": s.get("HitChance"),
             "crit_chance": s.get("CritChance"),
             "weapon_sets": [i + 1 for i, on in enumerate(s.get("weaponSets", [])) if on],
@@ -226,7 +228,8 @@ def _flat(report: dict) -> dict[str, float]:
     """Flatten the comparable numbers of a calc report."""
     f: dict[str, float] = {}
     for s in report["skills"]:
-        for k in ("hit_dps", "ailment_dps", "combined_dps", "aoe_radius", "uses_per_sec"):
+        for k in ("hit_dps", "ailment_dps", "combined_dps", "aoe_radius", "aoe_radius_secondary", "area_mod",
+                  "uses_per_sec"):
             if _num(s.get(k)):
                 f[f"skill.{s['skill']}#{s['group']}.{k}"] = s[k]
     for pool, v in report["pools"].items():

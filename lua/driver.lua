@@ -84,6 +84,7 @@ local SKILL_FIELDS = {
 	"TotalDPS", "TotalDotDPS", "BleedDPS", "IgniteDPS", "PoisonDPS", "ImpaleDPS",
 	"WithBleedDPS", "WithIgniteDPS", "WithPoisonDPS", "CullingDPS", "CombinedDPS",
 	"ManaCost", "ManaPerSecondCost", "LifeCost", "Cooldown", "AreaOfEffectRadius",
+	"AreaOfEffectMod", "AreaOfEffectRadiusSecondary", "AreaOfEffectRadiusTertiary",
 }
 local DEFENCE_FIELDS = {
 	"Life", "LifeUnreserved", "LifeReserved", "EnergyShield", "Mana", "ManaUnreserved", "ManaReserved",

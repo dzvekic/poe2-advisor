@@ -53,3 +53,9 @@ Aftershock chance (Aftershock supports, Earthbreaker, Stampede quality) does not
 
 ## Resource-consuming supports (Ambrosia)
 Ambrosia consumes Mana Flask charges per use for extra damage. PoB scores it as if the charges are available every use; in practice a fast-attacking skill runs the flask dry. Source: gem text in KB; sustain unverified. Treat `best-support` gains for it as an upper bound.
+
+## Stampede clear: what PoB does and doesn't see
+- **PoB.** Stampede has three parts: Footsteps (base radius 1.2 m, create Jagged Ground), Slam (3.2 m) and Explosion (Jagged Ground within 3.2 m of the slam and of each exploded patch, so explosions chain along the path). `calc` reports `area_mod`, `aoe_radius` (footsteps) and `aoe_radius_secondary` (slam). Increased area raises all of them.
+- **PoB.** Quality gives `slam_aftershock_chance_%` 1 per 1% (KB `poe2 kb gem Stampede`). Aftershock chance and the aftershock cascade aren't in PoB's damage (see the Aftershocks note above).
+- **Not modelled.** Run speed is "affected by movement speed instead of attack speed" (gem text). PoB's Stampede uses/sec doesn't change with movement speed (tested 2026-12-18: 15% -> 30% MS boots gave no delta). Treat movement speed as clear speed, **estimate** proportional to (1 + MS).
+- **Not modelled.** Herald of Ash's overkill explosion area (Magnified Area on Herald reads 0 in `whatif`).
