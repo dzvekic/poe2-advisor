@@ -1,5 +1,7 @@
 # Setup
 
+On Debian/Ubuntu, `tools/setup-linux.sh` does all of this.
+
 ## 1. Clone with the PoB2 submodule
     git clone --recurse-submodules <repo-url>
     # or, in an existing clone:

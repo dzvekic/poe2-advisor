@@ -14,6 +14,6 @@ Find the best supports for a skill. Arguments: $ARGUMENTS
 3. Report: verdict (keep / swap X for Y), then a table of the top 5 candidates with DPS %, AoE, mana delta,
    capacity fit, and the current supports' values. A swap is worth it only if the candidate beats the weakest
    current support.
-4. Caveats to state when they apply: Aftershock and other un-modelled effects score 0 (kb/mechanics.md),
+4. Caveats to state when they apply: un-modelled effects score 0 (kb/mechanics.md),
    Ambrosia-style resource supports are upper bounds, socket count of the skill gem is an in-game check.
 5. Optionally compare with poe.ninja meta for the skill (`poe2 meta --skill <skill>`).

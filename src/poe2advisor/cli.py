@@ -271,6 +271,31 @@ def best_support_cmd(
     typer.echo(json.dumps(res, indent=2, default=str) if json_out else supports.render(res, top, all_))
 
 
+@app.command("tree")
+def tree_cmd(
+    build: str = typer.Argument(..., help="Snapshot name, .xml/.json snapshot, code file, or PoB code"),
+    profile: Optional[Path] = typer.Option(None, help="Scoring profile (default: data/profiles/<POE2_CHARACTER>.json)"),
+    points: int = typer.Option(24, min=1, help="Passive points to plan"),
+    compare: int = typer.Option(6, min=0, help="Far routes to try as a different start"),
+    workers: int = typer.Option(4, min=1, help="PoB processes to run at once"),
+    fresh: bool = typer.Option(False, "--fresh", help="Ignore a saved result for this exact build"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Rank the whole passive tree for a build and plan the next points (PoB-computed)."""
+    import os
+    from . import calc as calcmod, tree
+    path = profile or tree.PROFILES / f"{os.environ.get('POE2_CHARACTER', 'default')}.json"
+    try:
+        if not path.exists():
+            raise ValueError(f"no profile at {path}: copy docs/tree-profile.example.json there and edit it")
+        xml, _ = calcmod.resolve_build_xml(build)
+        res = tree.rank(xml, tree.Profile.load(path), points, compare, workers, use_cache=not fresh)
+    except (PobError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(json.dumps(res, indent=2) if json_out else tree.render(res))
+
+
 kb_app = typer.Typer(no_args_is_help=True, help="Offline PoE2 knowledge base (from PoB data).")
 app.add_typer(kb_app, name="kb")
 

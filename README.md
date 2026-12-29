@@ -47,7 +47,7 @@ Separate several changes with `;`:
     alloc Heavy Buffer                   dealloc 12345   (node name or id)
     item Weapon 1 = @mace.txt            (PoB item text in a file)
     main Boneshatter
-    config resistancePenalty = -20       config questAct 1FreythornKing In The Mists = true
+    config resistancePenalty = -20       alloc Gemrot Skull   (quest reward, +30 Spirit)
 
 Or pass a JSON list of ops (`[{"op": "alloc_node", "node": 12345}]`).
 
@@ -55,6 +55,19 @@ Or pass a JSON list of ops (`[{"op": "alloc_node", "node": 12345}]`).
 - All numbers are PoB's, except **support capacity** (1 support per 5 of its attribute), which PoB doesn't model; `calc` applies it and labels the source.
 - For skills PoB shows as "average per use" (slams, Perfect Strike, Raise Shield...), `combined_dps` is converted to per second and `damage_per_use` holds PoB's per-use figure.
 - PoB config defaults matter: endgame resistance penalty (-60%) and no quest rewards (e.g. +30 Spirit). `calc` warns when these look wrong for your level.
+
+## Passive tree
+    poe2 tree <build> --points 24
+
+Ranks every reachable node, small ones included and with no distance limit, and plans the next points. The build is
+the only input that changes: node stats and connections are saved per patch in `kb/data/tree_index-*.json` and reused
+until PoB's data changes; what each node is worth is recalculated for the build you pass, once per distinct effect.
+The same build again returns the saved result (`--fresh` recalculates).
+
+Copy `docs/tree-profile.example.json` to `data/profiles/<character>.json` first. It holds what a PoB export doesn't
+carry: quest rewards, enemy level, which skills count and how much, and nodes you refuse. Limits: routes are picked
+greedily (with far routes also tried as the start), travel nodes all use one attribute, weapon-set passives and
+ascendancy nodes are left out, and jewel sockets count as empty.
 
 ## Knowledge base
 `poe2 update-data` exports PoB's loaded game data to `kb/data/*.json` (gems with per-level numbers, uniques, bases, mods, passive tree) and renders greppable cards to `kb/cards/{gems,passives,uniques}/`. These are generated and gitignored; run it after cloning and after each patch. `kb/mechanics.md` (committed) holds verified, cited notes on mechanics that trip builds up.

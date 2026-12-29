@@ -17,11 +17,13 @@
 - Check `kb/mechanics.md` before explaining a mechanic; it says whether each note is PoB-verified, external or unverified.
 
 ## Running
+- Passive tree questions: run `poe2 tree <build>` on the newest build. Don't write a new scan script.
+- Fresh Linux machine: `tools/setup-linux.sh` does everything in docs/SETUP.md.
 - `.venv/bin/pytest` (PoB tests need LuaJIT, see docs/SETUP.md).
 - `poe2 import <PoB code | character.json>`, `poe2 calc <build> --brief`, `poe2 whatif <build> "<changes>"`,
-  `poe2 best-support <build> <skill>`, `poe2 meta`, `poe2 guides`. Workflows live in `.claude/commands/`.
+  `poe2 best-support <build> <skill>`, `poe2 tree <build>`, `poe2 meta`, `poe2 guides`. Workflows live in `.claude/commands/`.
 - Default build: `POE2_CHARACTER` in `.env`; league: `POE2_LEAGUE`.
 - Before quoting calc numbers, check `config` in the report: PoB defaults to the endgame -60% resist penalty and no quest rewards; say which config the numbers assume.
 - Momentum-style conditional supports show 0 gain unless their PoB condition is enabled; say so rather than calling them useless.
-- PoB doesn't model aftershocks: Aftershock supports and Earthbreaker read 0 in calc. Say so; estimate separately.
+- Aftershocks are in PoB's `TotalDPS` (hit_dps) but not in average hit. The extra area they cover isn't in either.
 - Meta numbers: always give poe.ninja sample size and date; they show popularity, not strength.
