@@ -7,7 +7,7 @@ from poe2advisor import build as buildmod, calc
 from poe2advisor.pob import Pob, PobError, find_luajit
 
 FIXTURE = (Path(__file__).parent / "fixtures" / "synthetic_titan.json").read_text()
-QUEST_SPIRIT = "questAct 1FreythornKing In The Mists"
+QUEST_SPIRIT = "Gemrot Skull"  # Act 1, King in the Mists: +30 Spirit
 
 
 # ---------------------------------------------------------------- pure
@@ -30,7 +30,7 @@ def test_parse_changes_json_and_errors():
     assert calc.parse_changes('[{"op":"alloc_node","node":1}]') == [{"op": "alloc_node", "node": 1}]
     with pytest.raises(ValueError, match="can't parse"):
         calc.parse_changes("frobnicate everything")
-    assert calc.parse_changes(f"config {QUEST_SPIRIT} = true")[0]["value"] is True
+    assert calc.parse_changes("config momentumDamage = true")[0]["value"] is True
 
 
 def _raw(**skill):
@@ -121,8 +121,8 @@ def test_whatif_swap_support_changes_area_and_capacity(pob, xml):
 
 @pytest.mark.pob
 @engine
-def test_whatif_config_quest_spirit(pob, xml):
-    res = calc.whatif(pob, xml, calc.parse_changes(f"config {QUEST_SPIRIT} = true"))
+def test_whatif_quest_spirit(pob, xml):
+    res = calc.whatif(pob, xml, calc.parse_changes(f"alloc {QUEST_SPIRIT}"))
     # synthetic char has no other Spirit (PoB reports 0 as 1), so +30 lands at exactly 30
     assert res["deltas"]["spirit.max"]["after"] == 30
 

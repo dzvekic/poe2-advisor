@@ -1,16 +1,16 @@
 ---
-description: Passive tree review - wasted points, best next notables, respec options
-argument-hint: "[build] [goal: dps|defence|both]"
+description: Passive tree review - best next points over the whole tree, wasted points
+argument-hint: "[build] [points]"
 ---
 Review the passive tree. Arguments: $ARGUMENTS (default build `POE2_CHARACTER`).
 
-1. `poe2 calc <build>` for the baseline; note config.
-2. Allocated notables/keystones: the snapshot JSON (`data/builds/<name>/*.json`, `nodes`) lists them.
-   For each notable, `poe2 whatif <build> "dealloc <node>"` and record the loss (DPS %, Life, EHP, resists).
-   Nodes with ~0 loss are candidates for respec; say why (e.g. weapon-set only, wrong damage type).
-3. Candidates to take: search the KB (`poe2 kb search "<theme>" --kind passive`, cards in `kb/cards/passives/`)
-   for notables matching the build's damage and defence. For each, `poe2 whatif "alloc <notable>"` -
-   the driver paths to it, so the delta includes travel nodes; say how many points it cost.
-4. Ascendancy: compare unallocated ascendancy notables the same way (whatif alloc/dealloc swaps).
-5. Report: verdict, ranked list of (remove X, add Y) pairs with the net delta and point cost, and what to check
-   in-game. Respec costs gold; don't recommend churn under ~3% gain unless it fixes a defence hole.
+1. Run `poe2 tree <build> --points <n>` on the newest build. It covers every reachable node with no distance
+   limit, small nodes included, and reuses the saved tree data. Never write a new scan script.
+   It needs `data/profiles/<character>.json`; if that's missing, copy `docs/tree-profile.example.json` and check
+   quest rewards, enemy level and refused nodes against what the player has said.
+2. The output's `Check:` line must show the same number twice. If it doesn't, say so and don't trust the plan.
+3. For nodes marked "PoB can't read all of this", look the node up with `poe2 kb search` and say what's missing.
+4. Wasted points: for allocated notables (`nodes` in the snapshot JSON), `poe2 whatif <build> "dealloc <node>"`.
+   ~0 loss means a respec candidate; say why.
+5. Report: verdict, the picks in order with points and gains, what each path gives apart from its notable, the
+   config used, and what to check in-game. Don't recommend churn under ~3% gain unless it fixes a defence hole.

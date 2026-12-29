@@ -115,18 +115,17 @@ def shape(raw: dict) -> dict:
         "support_capacity": {"rule": f"1 support per {ATTR_PER_SUPPORT} of its attribute",
                              "source": SUPPORT_CAPACITY_SOURCE, **capacity},
         "supports": raw["supports"],
-        "config": _config_summary(raw.get("config") or {}),
+        "config": _config_summary(raw.get("config") or {}, raw.get("questRewards") or []),
     }
     report["warnings"] = _warnings(report)
     return report
 
 
-def _config_summary(cfg: dict) -> dict:
-    quests_done = sorted(k[5:] for k, v in cfg.items() if k.startswith("quest") and v not in (False, "None", None))
+def _config_summary(cfg: dict, quests: list[str]) -> dict:
     return {
         "enemy": cfg.get("enemyIsBoss"),
         "resistance_penalty": cfg.get("resistancePenalty"),
-        "quest_rewards_applied": quests_done,
+        "quest_rewards_applied": quests,
     }
 
 
@@ -149,7 +148,7 @@ def _warnings(r: dict) -> list[str]:
         w.append(f"PoB config uses the endgame resistance penalty ({pen}%). If you're still in the campaign, "
                  "set your act with `config resistancePenalty = -20` (Act 3) etc.; resists here are understated.")
     if not r["config"]["quest_rewards_applied"]:
-        w.append("No quest rewards set in PoB config (e.g. +30 Spirit from King in the Mists). "
+        w.append("No quest rewards allocated in PoB (e.g. +30 Spirit from Gemrot Skull; `alloc Gemrot Skull`). "
                  "If you've done them, Spirit/resists here are understated.")
     return w
 

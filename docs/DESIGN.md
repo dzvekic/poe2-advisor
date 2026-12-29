@@ -1,6 +1,6 @@
 # poe2-advisor: design (Phase 0)
 
-Status: 2026-12-18. Phases 0-5 built; GGG OAuth waits on app registration (applications closed). PoB2 reference commit: `01b8050` (dev, 2026-12-16).
+Status: 2026-12-18. Phases 0-5 built; GGG OAuth waits on app registration (applications closed). PoB2 reference commit: `cce19dd` (dev, 2026-12-24).
 
 ## Phase 0 findings that change the plan
 
@@ -79,4 +79,4 @@ Source of truth: `vendor/pob2/src` (generated from GGG game files; header "Gem d
   `rank_supports` (add/swap each candidate in place, recalc, restore). Same-family candidates become swaps. ~1 min for
   ~300 candidates. Goals: dps/boss (combined DPS), aoe (radius), clear (radius^2 x DPS, a heuristic).
 - Slash commands in `.claude/commands/`: sync, audit, best-support, tree, gear, brainstorm, meta, guides.
-- Known gaps: aftershocks unmodelled in PoB; adding a brand-new skill group via whatif isn't supported yet.
+- Known gaps: PoB counts aftershock hits but not their extra area; adding a brand-new skill group via whatif isn't supported yet.

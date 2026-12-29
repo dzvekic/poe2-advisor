@@ -13,5 +13,5 @@ Get the latest state of the character and show what changed. Arguments: $ARGUMEN
    level, gear swaps by slot, supports added/removed per skill, passives gained/lost.
 4. Run `poe2 calc <name> --brief` and report the headline changes (main DPS, Life, EHP, resists, Spirit free).
    Check the `config` line first: if it shows resistance penalty -60 or no quest rewards on a campaign character,
-   fix it with `poe2 apply <name> "config resistancePenalty = ...; config questAct ... = true"` and say so.
+   fix it with `poe2 apply <name> "config resistancePenalty = ...; alloc <quest reward>"` and say so.
 5. Never print or commit the PoB code; snapshots live in `data/` (gitignored).

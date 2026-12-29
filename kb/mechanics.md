@@ -46,16 +46,16 @@ Each note says how it was checked. **PoB** = read in PathOfBuilding-PoE2 code/da
 - **PoB.** Armour applies to physical hits. For other damage types it applies only through `ArmourAppliesTo<Type>DamageTaken` mods (`Modules/CalcDefence.lua` ~line 394, default 0). Don't count armour against elemental hits without such a mod.
 
 ## Spirit
-- **PoB.** Spirit sources include quest rewards set in PoB config: King in the Mists (Act 1, +30), Ignagduk (Act 3, +30), Lythara (Interlude 3, +40) (`Data/QuestRewards.lua`). PoB's default config has none; an over-reserved Spirit warning on a campaign character often means the config is missing them.
+- **PoB.** Spirit sources include quest rewards, which PoB models as passive nodes to allocate: King in the Mists (Act 1, +30), Ignagduk (Act 3, +30), Lythara (Interlude 3, +40) (`Data/QuestRewards.lua`). Imports allocate none; an over-reserved Spirit warning on a campaign character often means the config is missing them.
 
-## Aftershocks are not in PoB's DPS
-Aftershock chance (Aftershock supports, Earthbreaker, Stampede quality) does not appear anywhere in PoB2's calc modules (`grep -i aftershock vendor/pob2/src/Modules` finds nothing, PoB commit as of 2026-12-18), so `calc`, `whatif` and `best-support` show 0 for them. Their real value is extra slam hits: **estimate** expected extra damage ~= aftershock chance x the slam's hit, area permitting. Source: PoB-verified absence; magnitude unverified. In-game check: watch for the repeat slam and compare clear time with and without the support.
+## Aftershocks in PoB's DPS
+**PoB-verified (commit cce19dd).** `Modules/CalcOffence.lua` multiplies slam DPS by `1 + AftershockChance / 100`, uncapped, so `TotalDPS` / `hit_dps` include them. `AverageDamage` / `average_hit` don't. The extra area aftershocks cover isn't in any number. PoB before 2026-12-17 (e.g. 01b8050) had none of this and read 0.
 
 ## Resource-consuming supports (Ambrosia)
 Ambrosia consumes Mana Flask charges per use for extra damage. PoB scores it as if the charges are available every use; in practice a fast-attacking skill runs the flask dry. Source: gem text in KB; sustain unverified. Treat `best-support` gains for it as an upper bound.
 
 ## Stampede clear: what PoB does and doesn't see
 - **PoB.** Stampede has three parts: Footsteps (base radius 1.2 m, create Jagged Ground), Slam (3.2 m) and Explosion (Jagged Ground within 3.2 m of the slam and of each exploded patch, so explosions chain along the path). `calc` reports `area_mod`, `aoe_radius` (footsteps) and `aoe_radius_secondary` (slam). Increased area raises all of them.
-- **PoB.** Quality gives `slam_aftershock_chance_%` 1 per 1% (KB `poe2 kb gem Stampede`). Aftershock chance and the aftershock cascade aren't in PoB's damage (see the Aftershocks note above).
+- **PoB.** Quality gives `slam_aftershock_chance_%` 1 per 1% (KB `poe2 kb gem Stampede`). Aftershock chance is in PoB's DPS; see the aftershocks note above.
 - **Not modelled.** Run speed is "affected by movement speed instead of attack speed" (gem text). PoB's Stampede uses/sec doesn't change with movement speed (tested 2026-12-18: 15% -> 30% MS boots gave no delta). Treat movement speed as clear speed, **estimate** proportional to (1 + MS).
 - **Not modelled.** Herald of Ash's overkill explosion area (Magnified Area on Herald reads 0 in `whatif`).

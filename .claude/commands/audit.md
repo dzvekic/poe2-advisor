@@ -19,7 +19,7 @@ Write the report in this order:
    (DPS %, EHP, resists). Only list what you actually computed.
 3. **Supports table** per active skill: socketed supports, what each adds (from `best-support` "current"),
    best replacement and its delta, capacity check (Str/Dex/Int free). Flag 0-value supports and say why
-   (conditional, not modelled such as Aftershock, or genuinely useless).
+   (conditional, not modelled, or genuinely useless).
 4. **Anti-synergies**: family supersede, "use yourself" on triggered skills, Embitter vs gain-as-fire, Fist of War vs
    Ancestral Empowerment overlap, etc. Cite kb/mechanics.md.
 5. **Spirit plan**: max / reserved / free, what fits next (gem Spirit costs from `poe2 kb gem`).
@@ -29,4 +29,4 @@ Write the report in this order:
 8. **Gear priorities**: slot-by-slot, what stat would add the most (test with `item` in whatif where you can).
 9. **Meta comparison**: how the build differs from poe.ninja's top choices (pct + date), and whether the
    difference is a choice or a gap.
-10. **In-game checks**: anything not computable (aftershocks, uptime, mana sustain), with how to check it.
+10. **In-game checks**: anything not computable (aftershock area, uptime, mana sustain), with how to check it.

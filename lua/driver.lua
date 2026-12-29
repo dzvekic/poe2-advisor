@@ -161,13 +161,18 @@ function handlers.calc_full()
 	build.mainSocketGroup = origGroup
 	local main = summary()
 	local out = build.calcsTab.mainOutput
+	local quests = {}
+	for _, node in pairs(build.spec.allocNodes) do
+		if node.isQuestReward then table.insert(quests, node.dn) end
+	end
+	table.sort(quests)
 	return {
 		className = main.className, ascendClassName = main.ascendClassName, level = main.level,
 		mainSkill = main.mainSkill, mainGroup = origGroup,
 		defence = pick(out, DEFENCE_FIELDS),
 		attributes = pick(out, ATTRIBUTE_FIELDS),
 		skills = skills, supports = supports,
-		config = build.configTab.input,
+		config = build.configTab.input, questRewards = quests,
 	}
 end
 
@@ -421,6 +426,165 @@ function handlers.rank_supports(req)
 			ok = ok, stats = ok and res or nil, error = (not ok) and tostring(res):gsub("^[^:]*%.lua:%d+: ", "") or nil })
 	end
 	return { base = base, results = results }
+end
+
+-- ---------------------------------------------------------------- passive tree
+
+local function setSpecNodes(ids, attribute)
+	local spec = build.spec
+	for _, id in ipairs(ids) do
+		local node = spec.nodes[id] or error("no passive node with id " .. tostring(id))
+		if not node.alloc then
+			if node.isAttribute then
+				for i, option in ipairs(node.options) do
+					if option.dn == attribute then spec.attributeIndex = i end
+				end
+			end
+			if not node.path then error((node.dn or id) .. " is not reachable") end
+			spec:AllocNode(node)
+		end
+	end
+	spec:AddUndoState()
+	build.buildFlag = true
+	runCallback("OnFrame")
+end
+
+-- Attribute travel nodes have no stats until an attribute is picked; score them as `attribute`.
+local attributeNodes = {}
+local function withAttribute(node, attribute)
+	if not node.isAttribute then return node end
+	local key = node.id .. attribute
+	if not attributeNodes[key] then
+		local copy = copyTableSafe(build.spec.tree.nodes[node.id], true, true)
+		for _, option in ipairs(copy.options) do
+			if option.dn == attribute then build.spec:ReplaceNode(copy, option) end
+		end
+		build.spec.tree:ProcessStats(copy)
+		copy.allocMode = 0
+		attributeNodes[key] = copy
+	end
+	return attributeNodes[key]
+end
+
+-- Everything about the tree that only changes with a patch (PoB data) or the class.
+function handlers.tree_index(req)
+	local nodes = {}
+	for id, node in pairs(build.spec.nodes) do
+		if node.type ~= "OnlyImage" and node.type ~= "Mastery" and not node.ascendancyName and not node.isQuestReward then
+			local view = withAttribute(node, req.attribute)
+			local links, needs = {}, nil
+			for _, other in ipairs(node.linked) do table.insert(links, other.id) end
+			if node.unlockConstraint then needs = node.unlockConstraint.nodes end
+			table.insert(nodes, {
+				id = id, name = view.dn, type = node.type, stats = view.sd, links = links, needs = needs,
+				modKey = view.modKey, isAttribute = node.isAttribute and true or nil,
+				unmodelled = (view.unknown or view.extra) and true or nil,
+			})
+		end
+	end
+	return { treeVersion = latestTreeVersion, nodes = nodes }
+end
+
+-- What the loaded build contributes: its class, allocated nodes and radius jewels.
+function handlers.tree_state()
+	build.calcsTab:BuildOutput()
+	local allocated, weaponSet = {}, {}
+	for id, node in pairs(build.spec.allocNodes) do
+		table.insert((node.allocMode or 0) == 0 and allocated or weaponSet, id)
+	end
+	return {
+		className = build.spec.curClassName, ascendancy = build.spec.curAscendClassName,
+		level = build.characterLevel, allocated = allocated, weaponSet = weaponSet,
+		radiusJewels = #build.calcsTab.mainEnv.radiusJewelList,
+	}
+end
+
+-- Character facts a PoB export doesn't carry: config and quest reward choices.
+function handlers.tree_setup(req)
+	for _, c in ipairs(req.config or {}) do ops.set_config(c) end
+	for _, quest in ipairs(req.quests or {}) do
+		setSpecNodes({ quest.node }, "Strength")
+		if quest.option then
+			local options = build.spec.tree.nodes[quest.node].options or {}
+			local option = options[quest.option] or error("quest node " .. quest.node .. " has no option " .. quest.option)
+			if not build.spec:SwitchVariantNode(quest.node, option.effectId) then
+				error("could not choose option " .. quest.option .. " on quest node " .. quest.node)
+			end
+		end
+	end
+	build.buildFlag = true
+	runCallback("OnFrame")
+	return { ok = true }
+end
+
+local TREE_DEFENCE = { "Life", "Armour", "TotalEHP", "BlockChance", "PhysicalMaximumHitTaken",
+	"FireMaximumHitTaken", "ColdMaximumHitTaken", "LightningMaximumHitTaken", "ChaosMaximumHitTaken" }
+
+-- Make one skill setup the calculated one: config, gems on/off, main skill, stat set.
+local function selectScenario(sc)
+	for _, c in ipairs(sc.config or {}) do ops.set_config(c) end
+	for _, group in ipairs(build.skillsTab.socketGroupList) do
+		for _, gem in ipairs(group.gemList) do
+			for _, t in ipairs(sc.gems or {}) do
+				if (gem.nameSpec or ""):lower() == t.name:lower() then
+					gem.enabled = t.enabled
+					reprocess(group)
+				end
+			end
+		end
+	end
+	local group, gi = findGroup(sc.skill)
+	local gem = findGem(group, sc.skill)
+	if sc.statSet then
+		gem.statSet[gem.skillId] = sc.statSet
+		gem.statSetCalcs = gem.statSetCalcs or {}
+		gem.statSetCalcs[gem.skillId] = sc.statSet
+	end
+	build.mainSocketGroup = gi
+	group.mainActiveSkill = 1
+	build.modFlag = true
+	build.buildFlag = true
+	runCallback("OnFrame")
+	build.calcsTab:BuildOutput()
+end
+
+-- Score sets of extra nodes without touching the tree. req.sets = { {id, ...}, ... }; one row per set
+-- and scenario: { TotalDPS, Speed }, plus the defence fields for the first scenario. TotalDPS is used because
+-- it includes aftershocks; AverageDamage doesn't.
+function handlers.tree_eval(req)
+	local damage, defence = {}, {}
+	for si, sc in ipairs(req.scenarios) do
+		selectScenario(sc)
+		local calcFunc = build.calcsTab:GetMiscCalculator()
+		local rows = {}
+		for i, set in ipairs(req.sets) do
+			local add = {}
+			for _, id in ipairs(set) do
+				local node = build.spec.nodes[id] or error("no passive node with id " .. tostring(id))
+				if not node.alloc then add[withAttribute(node, req.attribute)] = true end
+			end
+			local out = calcFunc({ addNodes = add }, false, nil, si > 1)
+			rows[i] = { out.TotalDPS or 0, out.Speed or 0 }
+			if si == 1 then defence[i] = pick(out, TREE_DEFENCE) end
+		end
+		damage[si] = rows
+	end
+	return { damage = damage, defence = defence }
+end
+
+-- Really allocate nodes (used to check tree_eval against PoB's own allocation).
+function handlers.tree_alloc(req)
+	setSpecNodes(req.nodes, req.attribute)
+	return { ok = true }
+end
+
+-- PoB's own distance to every node, to check the saved index's routes.
+function handlers.tree_distances()
+	local out = {}
+	for id, node in pairs(build.spec.nodes) do
+		if node.path and node.pathDist and node.pathDist < 1000 then out[tostring(id)] = node.pathDist end
+	end
+	return out
 end
 
 function handlers.save_xml()

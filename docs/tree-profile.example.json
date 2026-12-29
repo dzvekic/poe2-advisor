@@ -1,0 +1,17 @@
+{
+  "notes": "Copy to data/profiles/<character>.json. stat_sets: PoB's numbered parts of a skill (Stampede 2 = slam; Rolling Slam 2+3 = both hits). per: 'use' for damage per hit, 'second' if attack speed counts. enemyDistance 30 = 3 m, so 'within 2 metres' damage isn't counted (PoB's default of 2 m counts it on every hit).",
+  "scenarios": [
+    {"name": "Stampede (map)", "skill": "Stampede", "stat_sets": [2], "per": "use", "weight": 0.4,
+     "gems": {"Infernal Cry": false}, "config": {"enemyIsBoss": "None"}},
+    {"name": "Rolling Slam (map)", "skill": "Rolling Slam", "stat_sets": [2, 3], "per": "second", "weight": 0.2,
+     "gems": {"Infernal Cry": false}, "config": {"enemyIsBoss": "None"}},
+    {"name": "Hammer of the Gods (boss)", "skill": "Hammer of the Gods", "per": "use", "weight": 0.4,
+     "gems": {"Infernal Cry": true}, "config": {"enemyIsBoss": "Boss"}}
+  ],
+  "config": {"resistancePenalty": -60, "enemyLevel": 79, "momentumDamage": true, "enemyDistance": 30},
+  "quests": {"14354": null, "17386": null, "34570": null, "46213": null, "48343": null, "49123": null,
+             "49308": null, "55625": null, "7855": 2, "61559": 2, "30762": 2, "61963": 2},
+  "exclude": [],
+  "attribute": "Strength",
+  "defence_weight": 1.0
+}
